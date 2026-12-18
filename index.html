@@ -461,7 +461,7 @@ table.kpi-table{width:100%;border-collapse:collapse}
                     <div class="kpi-field"><label for="kin-tanggal">Tanggal</label><input type="date" id="kin-tanggal" class="input-text" onchange="gantiTanggalKpi()"></div>
                     <div class="kpi-field"><label for="kin-stuck">Stuck &gt; 48 h (%)</label><input type="text" id="kin-stuck" class="input-text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="kpiKotor()"></div>
                     <div class="kpi-field"><label for="kin-comp">Completion within Cutoff (%)</label><input type="text" id="kin-comp" class="input-text" inputmode="decimal" autocomplete="off" placeholder="100,00" oninput="kpiKotor()"></div>
-                    <div class="kpi-field"><label for="kin-relabel">Relabel Cache (%)</label><input type="text" id="kin-relabel" class="input-text" inputmode="decimal" autocomplete="off" placeholder="kosongkan jika "-"" oninput="kpiKotor()"></div>
+                    <div class="kpi-field"><label for="kin-relabel">Relabel Cache (%)</label><input type="text" id="kin-relabel" class="input-text" inputmode="decimal" autocomplete="off" placeholder="kosongkan jika strip" oninput="kpiKotor()"></div>
                     <div class="kpi-field"><label for="kin-prod">ManDays</label><input type="text" id="kin-prod" class="input-text" inputmode="decimal" autocomplete="off" placeholder="mis. 2500" oninput="kpiKotor()"></div>
                     <div class="kpi-field"><label for="kin-clean">TP Clean Floor (%)</label><input type="text" id="kin-clean" class="input-text" inputmode="decimal" autocomplete="off" placeholder="99,90" oninput="kpiKotor()"></div>
                     <div class="kpi-field"><label for="kin-fifo">TP FIFO Bulky (%)</label><input type="text" id="kin-fifo" class="input-text" inputmode="decimal" autocomplete="off" placeholder="99,90" oninput="kpiKotor()"></div>
@@ -1064,18 +1064,23 @@ function simpanKpiDariForm() {
         pesanKpi('Tidak ada respons dari Web App. Data mungkin belum tersimpan, cek tabel di bawah.', 'err');
     }, 20000);
 }
-// Bulan yang ditampilkan di halaman KPI: pilihan dropdown Bulan, atau bulan terbaru di data KPI
+// Bulan yang ditampilkan di halaman KPI: pilihan dropdown Bulan kalau ada datanya, kalau tidak bulan terbaru di data KPI
 function bulanKpiAktif(rows) {
-    if (bulanDipilih) return bulanDipilih;
-    const b = rows.map(r => String(r.label).slice(0, 7)).filter(s => /^\d{4}-\d{2}$/.test(s)).sort();
-    return b.length ? b[b.length - 1] : '';
+    const ada = Array.from(new Set(rows.map(r => String(r.label).slice(0, 7)).filter(s => /^\d{4}-\d{2}$/.test(s)))).sort();
+    if (bulanDipilih && ada.indexOf(bulanDipilih) !== -1) return bulanDipilih;
+    return ada.length ? ada[ada.length - 1] : '';
 }
+
 function renderKpi() {
     const d = kpiData;
     if (!d) return;
-        const semuaRows = d.rows || [];
+    const semuaRows = d.rows || [];
+    const target = d.target || 0;
+    const t = chartTheme();
     const bln = bulanKpiAktif(semuaRows);
     const rows = bln ? semuaRows.filter(r => String(r.label).slice(0, 7) === bln) : semuaRows;
+
+    // label bulan di judul tiga grafik harian
     ['chart-kpi-prod', 'chart-kpi-gauge', 'chart-kpi-pct'].forEach(function (id) {
         const el = document.getElementById(id);
         const judul = el && el.parentElement.querySelector('.chart-title');
@@ -1084,12 +1089,13 @@ function renderKpi() {
         if (!s) { s = document.createElement('span'); s.className = 'kpi-bln'; s.style.cssText = 'font-weight:400;color:var(--text-secondary);'; judul.appendChild(s); }
         s.textContent = bln ? '· ' + bulanLabel(bln) : '';
     });
+
     // ----- kartu -----
     const adaProd = rows.filter(r => r.productivity !== null && r.productivity !== undefined);
     const tercapai = adaProd.filter(r => r.pctMtd !== null && r.pctMtd >= 100).length;
     const terakhirProd = adaProd.length ? adaProd[adaProd.length - 1] : null;
     const terakhir = rows.length ? rows[rows.length - 1] : null;
-        const jumlahProd = adaProd.reduce((a, r) => a + r.productivity, 0);
+    const jumlahProd = adaProd.reduce((a, r) => a + r.productivity, 0);
     const mtd = adaProd.length && target ? jumlahProd / (target * adaProd.length) * 100 : null;
 
     setText('kpi-mtd', fmtPct(mtd));
